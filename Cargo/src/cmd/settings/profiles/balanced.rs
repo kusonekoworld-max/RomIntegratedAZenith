@@ -6,7 +6,7 @@
 
 use crate::common::log::comp;
 use super::common::{
-    apply_common_tweaks, apply_cpu_freq, BlockIoTweaks, CommonTweaks, CpuFreqMode,
+    apply_common_tweaks, apply_cpu_freq, apply_touchpanel, BlockIoTweaks, CommonTweaks, CpuFreqMode,
 };
 use crate::cmd::settings::chipsets::{apply_chipset, ChipsetProfile};
 use crate::cmd::settings::utils::*;
@@ -34,6 +34,7 @@ const TWEAKS: CommonTweaks = CommonTweaks {
 pub fn balanced_profile() {
     // 2. Governor: back to the saved baseline (or custom_default_cpu_gov)
     apply_balanced_governor();
+    apply_io_and_mali(IoMaliProfile::Balanced);
 
     // 4. CPU frequency
     apply_cpu_freq(CpuFreqMode::Normal);
@@ -47,6 +48,9 @@ pub fn balanced_profile() {
 
     // 6. Shared tweaks
     apply_common_tweaks(&TWEAKS);
+
+    // 6.5 Touch panel: restore stock latency limits
+    apply_touchpanel(false);
 
     // 7. Clear background apps: performance profile only
 

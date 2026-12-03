@@ -5,7 +5,7 @@
 //! common tweaks → chipset → log.
 
 use crate::common::log::comp;
-use super::common::{apply_common_tweaks, apply_cpu_freq, CommonTweaks, CpuFreqMode};
+use super::common::{apply_common_tweaks, apply_cpu_freq, apply_touchpanel, CommonTweaks, CpuFreqMode};
 use crate::cmd::settings::chipsets::{apply_chipset, ChipsetProfile};
 use crate::cmd::settings::utils::*;
 
@@ -27,6 +27,7 @@ const TWEAKS: CommonTweaks = CommonTweaks {
 pub fn eco_mode() {
     // 2. Governor: save the baseline once, then switch to powersave
     apply_powersave_governor();
+    apply_io_and_mali(IoMaliProfile::Powersave);
 
     // 4. CPU frequency (min freq raised to 40% of max inside setfreq)
     apply_cpu_freq(CpuFreqMode::Normal);
@@ -36,6 +37,9 @@ pub fn eco_mode() {
 
     // 6. Shared tweaks
     apply_common_tweaks(&TWEAKS);
+
+    // 6.5 Touch panel: restore stock latency limits
+    apply_touchpanel(false);
 
     // 7. Clear background apps: performance profile only
 

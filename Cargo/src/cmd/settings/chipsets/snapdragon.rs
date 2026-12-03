@@ -115,7 +115,53 @@ fn apply_gpu_core_clock(min_bound: GpuBound, max_bound: GpuBound) {
     write_lock(&max_freq.to_string(), &format!("{}/max_freq", GPU_PATH));
 }
 
+/// KGSL device root: GPU power levels, bus split and clock gating.
+const KGSL_PATH: &str = "/sys/class/kgsl/kgsl-3d0";
+
+/// KGSL power levels. `Maximum` pins both bounds to power level 0, `Default`
+/// restores the full range (min = `num_pwrlevels`, max = 0).
+#[derive(Clone, Copy)]
+enum GpuPower {
+    Maximum,
+    Default,
+}
+
+fn apply_kgsl_power(power: GpuPower) {
+    if !Path::new(KGSL_PATH).exists() {
+        return;
+    }
+
+    let min = match power {
+        GpuPower::Maximum => Some("0".to_string()),
+        GpuPower::Default => {
+            let levels = std::fs::read_to_string(format!("{}/num_pwrlevels", KGSL_PATH)).unwrap_or_default();
+            let levels = levels.trim();
+            if levels.is_empty() { None } else { Some(levels.to_string()) }
+        }
+    };
+
+    if let Some(min) = min {
+        write_lock(&min, &format!("{}/min_pwrlevel", KGSL_PATH));
+    }
+    write_lock("0", &format!("{}/max_pwrlevel", KGSL_PATH));
+}
+
+/// GPU bus split and clock gating. Gaming keeps the bus unsplit and the GPU
+/// clock forced on; every other profile restores the stock behaviour.
+fn apply_kgsl_bus(gaming: bool) {
+    if !Path::new(KGSL_PATH).exists() {
+        return;
+    }
+
+    let (bus_split, force_clk_on) = if gaming { ("0", "1") } else { ("1", "0") };
+
+    write_lock(bus_split, &format!("{}/bus_split", KGSL_PATH));
+    write_lock(force_clk_on, &format!("{}/force_clk_on", KGSL_PATH));
+}
+
 pub fn snapdragon_balance() {
+    apply_kgsl_power(GpuPower::Default);
+    apply_kgsl_bus(false);
     apply_devfreq_governors(&BALANCE_DEVFREQ_GOVS);
     apply_bus_dcvs(BusBound::Max, BusBound::Min);
     apply_gpu_core_clock(GpuBound::SecondLowest, GpuBound::Highest);
@@ -130,6 +176,8 @@ pub fn snapdragon_performance() {
     let bus = thread::spawn(|| apply_bus_dcvs(BusBound::Max, BusBound::Max));
 
     apply_gpu_core_clock(GpuBound::Highest, GpuBound::Highest);
+    apply_kgsl_power(GpuPower::Maximum);
+    apply_kgsl_bus(true);
     write_lock("3", &format!("{}/adrenoboost", GPU_PATH));
 
     let _ = devfreq.join();
@@ -137,6 +185,8 @@ pub fn snapdragon_performance() {
 }
 
 pub fn snapdragon_powersave() {
+    apply_kgsl_power(GpuPower::Default);
+    apply_kgsl_bus(false);
     apply_devfreq_governors(&POWERSAVE_DEVFREQ_GOVS);
     apply_bus_dcvs(BusBound::Min, BusBound::Min);
     apply_gpu_core_clock(GpuBound::Lowest, GpuBound::Lowest);

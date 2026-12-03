@@ -14,6 +14,7 @@ use crate::common::log::comp;
 use crate::cmd::settings::utils::log_info;
 use crate::cmd::settings::utils::{getprop, resetprop, setprop};
 use crate::cmd::settings::utils::common_chmod as chmod;
+use crate::cmd::settings::utils::write_lock;
 use std::fs;
 
 /// Governor currently set on cpu0 — the kernel baseline, read fresh from sysfs.
@@ -164,4 +165,178 @@ pub(crate) fn init_renderer() {
     
     log_info(comp::SETTINGS_RENDERER, &format!("applying renderer renderer={}", renderer));
     setrender(&renderer);
+}
+
+// ---------------------------------------------------------------------------
+// I/O scheduler + Mali GPU governor (ported from the module's binprofiles).
+//
+// Resolution is the module's: a profile uses its own `custom_*` property; when
+// there is none it falls back to the balanced one and finally to the `default_*`
+// value detected at init. That fallback is also the revert path: leaving a
+// custom performance/eco profile puts the detected default back.
+// ---------------------------------------------------------------------------
+
+const P: &str = "persist.sys.azenithIntg.";
+
+#[derive(Clone, Copy)]
+pub(crate) enum IoMaliProfile {
+    Balanced,
+    Performance,
+    Powersave,
+}
+
+fn first_prop(keys: &[&str]) -> String {
+    for key in keys {
+        let v = getprop(&format!("{P}{key}"));
+        if !v.is_empty() {
+            return v;
+        }
+    }
+    String::new()
+}
+
+/// Write `scheduler` to every common block device that exposes one.
+pub(crate) fn sets_io(scheduler: &str) {
+    for block in ["sda", "sdb", "sdc", "mmcblk0", "mmcblk1"] {
+        let path = format!("/sys/block/{block}/queue/scheduler");
+        if std::path::Path::new(&path).exists() {
+            write_lock(scheduler, &path);
+        }
+    }
+}
+
+/// Write `gov` to every Mali devfreq node (no-op on Adreno/KGSL devices).
+pub(crate) fn sets_mali_gov(gov: &str) {
+    if let Ok(paths) = glob::glob("/sys/class/devfreq/*.mali/governor") {
+        for path in paths.flatten() {
+            if let Some(p) = path.to_str() {
+                write_lock(gov, p);
+            }
+        }
+    }
+}
+
+/// Apply the I/O scheduler and the Mali governor for `profile`. Nothing is
+/// written when no property (custom or detected default) resolves.
+pub(crate) fn apply_io_and_mali(profile: IoMaliProfile) {
+    let (io_keys, mali_keys): (&[&str], &[&str]) = match profile {
+        IoMaliProfile::Balanced => (
+            &["custom_default_balanced_IO", "default_balanced_IO"],
+            &["custom_default_maligpu_gov", "default_maligpu_gov"],
+        ),
+        IoMaliProfile::Performance => (
+            &["custom_performance_IO", "custom_default_balanced_IO", "default_balanced_IO"],
+            &["custom_performance_maligpu_gov", "custom_default_maligpu_gov", "default_maligpu_gov"],
+        ),
+        IoMaliProfile::Powersave => (
+            &["custom_powersave_IO", "custom_default_balanced_IO", "default_balanced_IO"],
+            &["custom_powersave_maligpu_gov", "custom_default_maligpu_gov", "default_maligpu_gov"],
+        ),
+    };
+
+    let io = first_prop(io_keys);
+    if !io.is_empty() {
+        sets_io(&io);
+        log_info(comp::SETTINGS_IO, &format!("applying scheduler sched={io}"));
+    }
+
+    let mali = first_prop(mali_keys);
+    if !mali.is_empty() {
+        sets_mali_gov(&mali);
+        log_info(comp::SETTINGS_GPU, &format!("applying governor gov={mali}"));
+    }
+}
+
+/// Detect the kernel's I/O scheduler, publish it as `default_balanced_IO` and
+/// seed the per-profile fallbacks the app shows. Runs once from `initialize`.
+pub(crate) fn init_io_scheduler() {
+    let mut sched_file = String::new();
+    for dev in ["mmcblk0", "mmcblk1", "sda", "sdb", "sdc"] {
+        let p = format!("/sys/block/{dev}/queue/scheduler");
+        if std::path::Path::new(&p).exists() {
+            log_info(comp::SETTINGS_IO, &format!("block device detected dev={dev}"));
+            sched_file = p;
+            break;
+        }
+    }
+    if sched_file.is_empty() {
+        log_info(comp::SETTINGS_IO, "no block device with scheduler found");
+        return;
+    }
+
+    chmod(&sched_file, 0o644);
+    let mut default_io = String::new();
+    let content = fs::read_to_string(&sched_file).unwrap_or_default();
+    if let Some(start) = content.find('[') {
+        if let Some(end) = content[start..].find(']') {
+            default_io = content[start + 1..start + end].to_string();
+        }
+    }
+    if default_io.is_empty() {
+        return;
+    }
+
+    // A custom scheduler may already be applied (daemon restart): keep the
+    // value detected earlier instead of recording the custom one as default.
+    if getprop(&format!("{P}custom_default_balanced_IO")).is_empty()
+        || getprop(&format!("{P}default_balanced_IO")).is_empty()
+    {
+        setprop(&format!("{P}default_balanced_IO"), &default_io);
+    }
+    log_info(comp::SETTINGS_IO, &format!("default scheduler detected sched={default_io}"));
+
+    for key in ["custom_powersave_IO", "custom_performance_IO"] {
+        if getprop(&format!("{P}{key}")).is_empty() {
+            setprop(&format!("{P}{key}"), &default_io);
+        }
+    }
+
+    let using = first_prop(&["custom_default_balanced_IO", "default_balanced_IO"]);
+    if !using.is_empty() {
+        sets_io(&using);
+        log_info(comp::SETTINGS_IO, &format!("using scheduler sched={using}"));
+    }
+}
+
+/// Same as [`init_io_scheduler`] for the Mali devfreq governor. Silent on
+/// devices without a `*.mali` devfreq node (e.g. Adreno).
+pub(crate) fn init_maligpu_governor() {
+    let mut gov_file = String::new();
+    if let Ok(paths) = glob::glob("/sys/class/devfreq/*.mali") {
+        for path in paths.flatten() {
+            if let Some(p) = path.to_str() {
+                gov_file = format!("{p}/governor");
+                log_info(comp::SETTINGS_GPU, &format!("mali path detected path={p}"));
+                break;
+            }
+        }
+    }
+    if gov_file.is_empty() {
+        return;
+    }
+
+    chmod(&gov_file, 0o644);
+    let default_gov = fs::read_to_string(&gov_file).unwrap_or_default().trim().to_string();
+    if default_gov.is_empty() {
+        return;
+    }
+
+    if getprop(&format!("{P}custom_default_maligpu_gov")).is_empty()
+        || getprop(&format!("{P}default_maligpu_gov")).is_empty()
+    {
+        setprop(&format!("{P}default_maligpu_gov"), &default_gov);
+    }
+    log_info(comp::SETTINGS_GPU, &format!("default governor detected gov={default_gov}"));
+
+    for key in ["custom_powersave_maligpu_gov", "custom_performance_maligpu_gov"] {
+        if getprop(&format!("{P}{key}")).is_empty() {
+            setprop(&format!("{P}{key}"), &default_gov);
+        }
+    }
+
+    let using = first_prop(&["custom_default_maligpu_gov", "default_maligpu_gov"]);
+    if !using.is_empty() {
+        sets_mali_gov(&using);
+        log_info(comp::SETTINGS_GPU, &format!("using governor gov={using}"));
+    }
 }

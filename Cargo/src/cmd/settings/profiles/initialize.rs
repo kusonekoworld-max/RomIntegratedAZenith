@@ -44,6 +44,8 @@ pub fn initialize() {
     // user set one, otherwise the kernel baseline is adopted as-is (nothing is
     // saved yet at this point).
     apply_balanced_governor();
+    init_io_scheduler();
+    init_maligpu_governor();
     init_renderer();
     
     // Thermal governor

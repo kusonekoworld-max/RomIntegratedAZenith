@@ -151,3 +151,21 @@ pub fn clear_background_apps_if_enabled() {
         clear_background_apps();
     }
 }
+
+/// Touch panel game mode (`/proc/touchpanel`, OPLUS/OPPO panels). `gaming`
+/// enables game switch + direction and lifts the touch limit; `false` restores
+/// the stock values. Absent on other devices, so it is a no-op there.
+pub(crate) fn apply_touchpanel(gaming: bool) {
+    let path = "/proc/touchpanel";
+    if !Path::new(path).exists() {
+        return;
+    }
+
+    let (switch, limit, direction) = if gaming { ("1", "0", "1") } else { ("0", "1", "0") };
+
+    write_lock(switch, &format!("{}/game_switch_enable", path));
+    write_lock(limit, &format!("{}/oplus_tp_limit_enable", path));
+    write_lock(limit, &format!("{}/oppo_tp_limit_enable", path));
+    write_lock(direction, &format!("{}/oplus_tp_direction", path));
+    write_lock(direction, &format!("{}/oppo_tp_direction", path));
+}

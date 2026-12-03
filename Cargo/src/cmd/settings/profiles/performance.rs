@@ -6,7 +6,7 @@
 
 use crate::common::log::comp;
 use super::common::{
-    apply_common_tweaks, apply_cpu_freq, clear_background_apps_if_enabled, BlockIoTweaks,
+    apply_common_tweaks, apply_cpu_freq, apply_touchpanel, clear_background_apps_if_enabled, BlockIoTweaks,
     CommonTweaks, CpuFreqMode,
 };
 use crate::cmd::settings::chipsets::{apply_chipset, ChipsetProfile};
@@ -37,6 +37,7 @@ pub fn performance_profile() {
 
     // 2. Governor: save the baseline once, then switch to performance
     apply_performance_governor();
+    apply_io_and_mali(IoMaliProfile::Performance);
 
     // 4. CPU frequency
     apply_cpu_freq(CpuFreqMode::MaxAvailable);
@@ -50,6 +51,9 @@ pub fn performance_profile() {
 
     // 6. Shared tweaks
     apply_common_tweaks(&TWEAKS);
+
+    // 6.5 Touch panel latency (game mode)
+    apply_touchpanel(true);
 
     // 7. Clear background apps
     clear_background_apps_if_enabled();
