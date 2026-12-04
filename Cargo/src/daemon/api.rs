@@ -48,7 +48,7 @@ impl IAZenithService for AZenithService {
             return Ok(false);
         }
         crate::common::prop::setprop(&format!("persist.sys.azenithConfIntg.{key}"), value);
-        if key == "manual_profile" || key == "litemode" || key == "AIenabled" {
+        if key == "manual_profile" || key == "litemode" || key == "AIenabled" || key == "disablethermal" {
             crate::daemon::profiler::refresh_now("config updated");
         }
         Ok(true)

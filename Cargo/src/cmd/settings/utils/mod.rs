@@ -11,6 +11,7 @@ pub(crate) mod logging;
 pub(crate) mod props;
 pub(crate) mod scheme;
 pub(crate) mod sysfs;
+pub(crate) mod thermal;
 
 pub(crate) use self::apps::*;
 pub(crate) use self::devfreq::*;
@@ -20,3 +21,4 @@ pub(crate) use self::logging::*;
 pub(crate) use self::props::*;
 pub(crate) use self::scheme::*;
 pub(crate) use self::sysfs::*;
+pub(crate) use self::thermal::*;

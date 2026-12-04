@@ -57,6 +57,9 @@ pub fn balanced_profile() {
     // 8. Chipset-specific tweaks
     apply_chipset(ChipsetProfile::Balanced);
 
+    // 8.5 Thermal throttling back to stock
+    thermal_restore();
+
     // 9. Done
     log_info(comp::SETTINGS_PROFILE, &format!("balanced profile applied"));
 }

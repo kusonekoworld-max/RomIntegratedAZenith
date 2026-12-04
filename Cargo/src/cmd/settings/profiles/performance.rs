@@ -63,6 +63,13 @@ pub fn performance_profile() {
         apply_chipset(ChipsetProfile::Performance);
     }
 
+    // 8.5 Thermal throttle relax (side-panel switch); balanced/eco restore it
+    if thermal_wanted() {
+        thermal_relax();
+    } else {
+        thermal_restore();
+    }
+
     // 9. Done
     log_info(comp::SETTINGS_PROFILE, &format!("performance profile applied"));
 }

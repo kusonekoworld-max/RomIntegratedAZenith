@@ -66,6 +66,7 @@ pub(crate) mod comp {
     pub(crate) const SETTINGS_PROP: &str = "cmd.settings.prop";
     pub(crate) const SETTINGS_APPS: &str = "cmd.settings.apps";
     pub(crate) const SETTINGS_PROFILE: &str = "cmd.settings.profile";
+    pub(crate) const SETTINGS_THERMAL: &str = "cmd.settings.thermal";
     pub(crate) const SETTINGS_IO: &str = "cmd.settings.io";
     pub(crate) const SETTINGS_GPU: &str = "cmd.settings.gpu";
     pub(crate) const UTILITY_CPU: &str = "cmd.utility.cpu";

@@ -146,6 +146,7 @@ fn write_gameinfo(active: &Option<(String, BTreeSet<i32>)>) {
 fn run_profile(mode: u8) {
     if disable_tweak() {
         info!(comp::PROFILER, "disabletweak=1, skipping profile apply mode={}", mode_name(mode));
+        crate::cmd::settings::restore_thermal();
         return;
     }
     let t = Instant::now();

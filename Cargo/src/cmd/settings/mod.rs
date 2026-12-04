@@ -67,3 +67,8 @@ fn run_action(args: &[String]) {
         }
     }
 }
+
+/// Put thermal throttling back to stock (used when tweaks get disabled while it is relaxed).
+pub(crate) fn restore_thermal() {
+    utils::thermal_restore();
+}

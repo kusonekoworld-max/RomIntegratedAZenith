@@ -46,6 +46,9 @@ pub fn eco_mode() {
     // 8. Chipset-specific tweaks
     apply_chipset(ChipsetProfile::Powersave);
 
+    // 8.5 Thermal throttling back to stock
+    thermal_restore();
+
     // 9. Done
     log_info(comp::SETTINGS_PROFILE, &format!("eco profile applied"));
 }
