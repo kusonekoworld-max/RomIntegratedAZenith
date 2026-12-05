@@ -573,6 +573,7 @@ fn apply_disable_thermal() {
         .status();
 
     for svc in find_thermal_init_services() {
+        crate::common::revert::note_stopped_service(&svc);
         let _ = Command::new("stop").arg(&svc).status();
     }
 
@@ -687,6 +688,7 @@ fn apply_logd() {
     if state_enabled(&get_state("persist.sys.azenithConfIntg.logd")) {
         log_info(comp::PREFS_LOGD, "stopping logger services");
         for logger in &LIST_LOGGER {
+            crate::common::revert::note_stopped_service(logger);
             let _ = Command::new("stop").arg(logger).status();
         }
     } else {

@@ -18,6 +18,10 @@ use crate::common::log::{comp, Lv, log_write};
 ///   with `EPERM` even as root while the node stays writable, so that refusal
 ///   is only a DEBUG line — the write in [`write_val`] reports the real outcome.
 pub(crate) fn chmod(path: &str, mode: u32) {
+    if crate::common::revert::is_reverting() {
+        return;
+    }
+    crate::common::revert::note_chmod(path);
     match fs::metadata(path) {
         Ok(metadata) => {
             let mut perms = metadata.permissions();
@@ -84,6 +88,10 @@ pub(crate) fn write_val(value: &str, path_str: &str, node: &str, lock: bool, com
         log_write(Lv::Debug, component, &format!("skipped path=/{} reason=not_found", node));
         return false;
     }
+    if crate::common::revert::is_reverting() {
+        return false;
+    }
+    crate::common::revert::note_write(path_str);
 
     chmod(path_str, 0o644);
     match fs::write(path, value) {

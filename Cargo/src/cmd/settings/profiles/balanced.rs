@@ -32,6 +32,18 @@ const TWEAKS: CommonTweaks = CommonTweaks {
 };
 
 pub fn balanced_profile() {
+    // Stock mode (default): put back what AZenith changed instead of applying
+    // balanced tweaks. `setprop persist.sys.azenithConfIntg.balanced_stock 0`
+    // switches back to the tweaked balanced profile below.
+    if getprop("persist.sys.azenithConfIntg.balanced_stock") != "0" {
+        apply_balanced_governor();
+        apply_io_and_mali(IoMaliProfile::Balanced);
+        crate::common::revert::restore_stock();
+        thermal_restore();
+        log_info(comp::SETTINGS_PROFILE, &format!("balanced profile applied (stock)"));
+        return;
+    }
+
     // 2. Governor: back to the saved baseline (or custom_default_cpu_gov)
     apply_balanced_governor();
     apply_io_and_mali(IoMaliProfile::Balanced);

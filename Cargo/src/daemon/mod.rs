@@ -29,6 +29,7 @@ pub(crate) mod observer;
 pub(crate) mod procs;
 pub(crate) mod profiler;
 pub(crate) mod recorder;
+pub(crate) mod shutdown;
 pub(crate) mod state;
 pub(crate) mod status;
 pub(crate) mod tasks;

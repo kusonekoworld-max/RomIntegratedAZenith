@@ -13,4 +13,5 @@ pub(crate) mod fs;
 pub(crate) mod log;
 pub(crate) mod paths;
 pub(crate) mod prop;
+pub(crate) mod revert;
 pub(crate) mod shell;

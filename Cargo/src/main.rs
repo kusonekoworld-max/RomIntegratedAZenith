@@ -100,6 +100,7 @@ fn main() {
     }
 
     if unsafe { libc::getuid() } != 0 { eprintln!("run as root"); std::process::exit(1); }
+    daemon::shutdown::install(); // before any other thread: revert on SIGTERM
     let _ = fs::create_dir_all(BASE_DIR);
     let _ = fs::create_dir_all(API_DIR);
     let _ = fs::create_dir_all(GAMELIST_DIR);
