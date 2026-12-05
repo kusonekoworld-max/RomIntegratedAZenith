@@ -72,3 +72,13 @@ fn run_action(args: &[String]) {
 pub(crate) fn restore_thermal() {
     utils::thermal_restore();
 }
+
+/// Apply the thermal switch right away: relax while the Performance profile is
+/// active and the switch is on, otherwise put throttling back to stock.
+pub(crate) fn sync_thermal(performance_active: bool) {
+    if performance_active && utils::thermal_wanted() {
+        utils::thermal_relax();
+    } else {
+        utils::thermal_restore();
+    }
+}

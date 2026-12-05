@@ -48,7 +48,12 @@ impl IAZenithService for AZenithService {
             return Ok(false);
         }
         crate::common::prop::setprop(&format!("persist.sys.azenithConfIntg.{key}"), value);
-        if key == "manual_profile" || key == "litemode" || key == "AIenabled" || key == "disablethermal" {
+        if key == "disablethermal" {
+            // The profile itself does not change, so refresh_now() would do nothing:
+            // apply the switch directly, off the binder thread (it may fork `cmd`).
+            let perf = crate::daemon::profiler::cur() == crate::daemon::profiler::MODE_PERF;
+            std::thread::spawn(move || crate::cmd::settings::sync_thermal(perf));
+        } else if key == "manual_profile" || key == "litemode" || key == "AIenabled" {
             crate::daemon::profiler::refresh_now("config updated");
         }
         Ok(true)
