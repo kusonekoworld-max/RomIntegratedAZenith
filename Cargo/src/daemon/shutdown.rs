@@ -26,6 +26,7 @@ pub(crate) fn install() {
         }
         info!(comp::DAEMON, "signal {sig}: reverting changes before exit");
         crate::common::revert::restore_all();
+        crate::cmd::settings::baseline::restore();
         info!(comp::DAEMON, "reverted, exiting");
         std::process::exit(0);
     });

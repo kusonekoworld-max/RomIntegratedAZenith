@@ -155,7 +155,10 @@ fn run_profile(mode: u8) {
 }
 
 pub(crate) fn run_initialize() {
-    run_profile(0);
+    // Boot: record the kernel baseline, apply nothing. The first game in the
+    // foreground is what triggers the performance profile (see `checkup`).
+    crate::cmd::settings::baseline::capture();
+    info!(comp::PROFILER, "boot: no tweak applied, baseline recorded");
 }
 
 fn is_truthy(val: &str) -> bool {
@@ -371,6 +374,25 @@ pub(crate) fn checkup(active: &Option<(String, BTreeSet<i32>)>, why: &str) {
     let cur = *CUR.lock().unwrap_or_else(|e| e.into_inner());
     let screen_off = screen() == "off";
     let saver_on = saver() == "on";
+
+    // No game in the foreground means no tweak at all: the boot baseline goes
+    // back, not another profile. Only a game applies the performance profile.
+    if active.is_none() {
+        let idle_ok = matches!(cur, 0 | MODE_PERF);
+        if idle_ok {
+            crate::cmd::settings::baseline::restore();
+            if cur != 0 {
+                let mut c = CUR.lock().unwrap_or_else(|e| e.into_inner());
+                *c = 0;
+                write_gameinfo(&None);
+                write_atomic(PROFILE_FILE, "0\n");
+                info!(comp::PROFILER, "game exited: full revert to boot baseline");
+            }
+            return;
+        }
+        // A forced manual profile or battery saver still runs its own profile;
+        // the baseline revert only covers the game-driven path.
+    }
 
     let want = if let Some(forced) = manual_profile_override() {
         forced

@@ -24,6 +24,7 @@
 //! `profilesettings` subcommand remains as a thin CLI wrapper around the same
 //! functions for manual/debug use.
 
+pub(crate) mod baseline;
 mod chipsets;
 mod profiles;
 mod utils;
